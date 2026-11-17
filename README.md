@@ -1,90 +1,256 @@
-# stash-source-hindsight
+# Hindsight for Stash
 
-Mount a [Hindsight](https://hindsight.vectorize.io) memory bank in
-[Stash](https://github.com/strands-agents/stash), so a coding agent can `ls`, `cat`
-and `grep` what Hindsight knows about a project, and its sessions go back to the bank.
+Give your coding agent what [Hindsight](https://hindsight.vectorize.io) knows about your
+project, as plain files. This plugin mounts one Hindsight memory bank in
+[Stash](https://github.com/strands-agents/stash). The agent reads it with `ls`, `cat`
+and `grep`, and each of its sessions goes back to the bank, so the next session knows
+more.
 
 The mount has two folders:
 
-- `pages/`: the bank's knowledge pages, in their folders. Each page answers one
-  question about the project, and Hindsight keeps it current.
-- `memories/`: the bank's observation tree. Observations are grouped by topic, with an
-  `index` file in each folder. Links between the files open in the mount.
+| Folder | What is in it |
+|---|---|
+| `pages/` | The bank's knowledge pages, in their folders. Each page answers one question about the project, and Hindsight keeps it current. |
+| `memories/` | The bank's observations, grouped by topic, with an `undated__index.md` overview in each folder. The links between the files open. |
 
-`stash search` searches the pages. A search of `memories/` gives nothing, so grep it.
+`stash search` searches the pages, by meaning and by keyword. To find something in
+`memories/`, grep it.
+
+## Requirements
+
+- [Stash](https://github.com/strands-agents/stash#install), with a harness that it
+  supports: Claude Code, Codex, or Kiro.
+- Python 3.9 or later, and [pipx](https://pipx.pypa.io).
+- A Hindsight server: a [Hindsight Cloud](https://ui.hindsight.vectorize.io/signup)
+  account and an API key, or a self-hosted server.
 
 ## Install
 
 ```sh
-pipx install stash-source-hindsight
+pipx install git+https://github.com/vectorize-io/hindsight-stash@v0.1.0
+command -v stash-source-hindsight
 ```
 
-The package and its dependency `stash-plugin` are not on PyPI yet. Until then, install
-both from their folders, as in [Develop](#develop).
+Stash runs the program `stash-source-hindsight` from the `PATH` of its daemon. pipx
+puts it in `~/.local/bin`. If `command -v` finds nothing, run `pipx ensurepath` and open
+a new terminal.
 
-Stash runs the program `stash-source-hindsight` from the daemon's `PATH`.
+## Upgrade
+
+Install the new version over the old one, then restart the Stash daemon, so that it
+starts the new plugin:
+
+```sh
+pipx install --force git+https://github.com/vectorize-io/hindsight-stash@v0.2.0
+stash daemon stop && stash daemon start
+```
+
+The [releases](https://github.com/vectorize-io/hindsight-stash/releases) list each
+version. The daemon keeps the files of each mount across the restart.
+
+To remove the plugin: `pipx uninstall stash-source-hindsight`.
 
 ## Configure
 
+Add a source of kind `plugin` to a Stash config file:
+
 ```toml
-[sources.project-memory]
+mount_point = "/tmp/hindsight-mount"
+harnesses = ["claude"]
+
+[sources.project]
 kind = "plugin"
 plugin = "hindsight"
 description = "What Hindsight knows about this project"
-settings = { bank = "coding-agent::my-repo" }
+settings = { bank = "my-project" }
 env = { HINDSIGHT_API_KEY = { from_env = "HINDSIGHT_API_KEY" } }
 write_trajectory = true
 ```
 
-| Setting | Required | Default | Description |
+The files show under `<mount_point>/plugin/<source name>/`, here
+`/tmp/hindsight-mount/plugin/project/`.
+
+| `settings` key | Required | Default | Description |
 |---|---|---|---|
 | `bank` | yes | | The id of the memory bank. |
 | `url` | no | `https://api.hindsight.vectorize.io` | The Hindsight API, for a self-hosted server. It must be `https`, except on `localhost`. |
 | `actor` | no | `stash` | Who writes the sessions. It goes in the `actor:` tag of each document. |
 
-`HINDSIGHT_API_KEY` is the API key. Leave it out for a server with no authentication.
+- `env` gives the plugin its API key. `from_env` reads the variable from the
+  environment of the command that starts the Stash daemon. You can also read it from a
+  file, `{ file = "/path/to/key" }`, or a command, `{ command = ["op", "read", "..."] }`.
+  For a server with no authentication, leave `env` out.
+- `write_trajectory = true` sends each session of the agent to the bank. Leave it out
+  for a mount that only reads.
+- `harnesses` is `claude`, `codex`, or `kiro`.
 
-## Write-back
+The [Stash configuration reference](https://github.com/strands-agents/stash/blob/main/docs/user/configuration.md)
+has the other keys of a mount.
 
-With `write_trajectory = true`, each agent session goes to the bank as a retain of its
-transcript, in the shape that the Hindsight coding-agents plugin uses: the `conversation`
-strategy, with the tags `source:chat`, `harness:stash` and `actor:<actor>`.
+### Which bank to use
 
-- On Hindsight 0.8.6 and later, a session is one document, `stash::<session>`, and
-  each batch appends to it.
-- On an older server, or a bank with `store_document_text = false`, each batch is its
-  own document, `stash::<session>::<batch>`. Then a retried batch is never stored two
-  times.
+- **A new bank, to try it.** Any name works. The trial below makes one.
+- **The bank of the Hindsight coding-agents plugin.** It names each bank after the git
+  repository, `coding-agent::<repo>`, for example `coding-agent::my-service`. Use the
+  same name to read what it learned. If the coding-agents plugin also runs, it
+  writes each session too: set `"retainSessions": false` in its config, so each session
+  goes to the bank one time.
 
-Each retain is async, so the agent does not wait for it.
+## Try it
 
-### With the Hindsight coding-agents plugin
+This trial takes about 10 minutes. It makes a bank with some facts about an example
+project, mounts it, and asks Claude Code a question that only the bank can answer.
 
-If the coding-agents plugin also runs in the same harness, each session goes to the bank
-two times. Turn off its retain with `retainSessions: false`, and keep its recall if you
-want it.
+### 1. Put some knowledge in a new bank
 
-## How it reads the bank
+```sh
+export HINDSIGHT_API_KEY=<your API key>
+export HS=https://api.hindsight.vectorize.io/v1/default/banks/stash-trial
 
-One download of the page tree, the page export and the observation tree answers every
-list, get and search for 60 seconds. Stash refreshes every cached file in one round,
-so one round costs three calls. A file that the download does not have makes one
-more download, at most once in 5 seconds.
+for fact in \
+  "Kestrel must be deployed with make ship-kestrel, never with kubectl, so the migration checks run first." \
+  "Kestrel deploys are frozen every Thursday after 14:00 UTC for the weekly release review." \
+  "A failed Kestrel deploy is rolled back by the on-call engineer with make rollback-kestrel REV=<previous>." \
+  "When vLLM runs out of GPU memory on Kestrel, lower max_num_seqs from 64 to 32. Keep the 16k context."
+do
+  curl -s -X POST "$HS/memories" \
+    -H "Authorization: Bearer $HINDSIGHT_API_KEY" -H "Content-Type: application/json" \
+    -d "{\"items\": [{\"content\": \"$fact\"}]}"
+  echo
+done
+
+curl -s -X POST "$HS/pages" \
+  -H "Authorization: Bearer $HINDSIGHT_API_KEY" -H "Content-Type: application/json" \
+  -d '{"name": "Deploying Kestrel", "source_query": "How do we deploy Kestrel, when are deploys frozen, and how do we roll back?"}'
+```
+
+Hindsight now extracts the facts, groups them into observations, and writes the page.
+Wait 2 or 3 minutes, until the page has text:
+
+```sh
+curl -s "$HS/pages/export" -H "Authorization: Bearer $HINDSIGHT_API_KEY" | grep -c ship-kestrel
+```
+
+A number above 0 means that it is ready.
+
+### 2. Mount the bank
+
+Make an empty project folder, and save this as `stash.toml` in it:
+
+```toml
+mount_point = "/tmp/hindsight-mount"
+harnesses = ["claude"]
+
+[sources.kestrel]
+kind = "plugin"
+plugin = "hindsight"
+description = "What Hindsight knows about the Kestrel project"
+settings = { bank = "stash-trial" }
+env = { HINDSIGHT_API_KEY = { from_env = "HINDSIGHT_API_KEY" } }
+write_trajectory = true
+```
+
+In the same terminal, so that the daemon gets `HINDSIGHT_API_KEY`:
+
+```sh
+mkdir -p ~/kestrel-trial && cd ~/kestrel-trial   # with stash.toml in it
+git init -q
+stash daemon stop 2>/dev/null   # a daemon that runs already has no API key
+stash create kestrel --config stash.toml --auto-attach
+stash ls                        # wait until kestrel is ready
+find /tmp/hindsight-mount/plugin/kestrel -type f
+```
+
+You see the page and the observations:
+
+```text
+/tmp/hindsight-mount/plugin/kestrel/pages/undated__deploying-kestrel.md
+/tmp/hindsight-mount/plugin/kestrel/memories/undated__index.md
+/tmp/hindsight-mount/plugin/kestrel/memories/undated__<topic>.md
+```
+
+Search the pages:
+
+```sh
+stash search kestrel "roll back a failed deploy" --path /plugin/kestrel
+```
+
+### 3. Ask the agent
+
+Start Claude Code in `~/kestrel-trial`, and ask:
+
+> For the Kestrel project: when are deploys frozen, how do I roll back a failed deploy,
+> and what should I do when vLLM runs out of GPU memory? Name each file you read.
+
+The agent reads the mount, and answers: Thursday after 14:00 UTC,
+`make rollback-kestrel REV=<previous>`, and lower `max_num_seqs` from 64 to 32. It
+names files under `/tmp/hindsight-mount/plugin/kestrel/`.
+
+### 4. See the session in the bank
+
+When the agent finishes its turn, Stash sends the session to the bank. After a minute:
+
+```sh
+curl -s "$HS/documents?limit=100" -H "Authorization: Bearer $HINDSIGHT_API_KEY" | grep -o '"id":"stash::[^"]*"'
+```
+
+You see one document, `stash::<session id>`. Hindsight makes new observations from it,
+so a later session can find what this one learned. The
+[Hindsight Cloud console](https://ui.hindsight.vectorize.io) shows the bank too.
+
+### 5. Clean up
+
+```sh
+stash delete kestrel --remove-data --yes
+curl -s -X DELETE "$HS" -H "Authorization: Bearer $HINDSIGHT_API_KEY"
+```
+
+## How it works
+
+- **Reads.** One download of the page tree, the pages, and the observation tree answers
+  every read for 60 seconds. When Stash refreshes the files of a mount, one round costs
+  three calls to Hindsight. A file that the download does not have makes one more
+  download, at most once in 5 seconds.
+- **Write-back.** Each session goes to the bank as an async retain of its transcript,
+  in the shape that the Hindsight coding-agents plugin uses: the `conversation`
+  strategy, with the tags `source:chat`, `harness:stash`, and `actor:<actor>`. On
+  Hindsight 0.8.6 and later, a session is one document, `stash::<session>`, and each
+  batch adds to it. On an older server, or a bank with `store_document_text = false`,
+  each batch is its own document, so that a batch that Stash sends again is not stored
+  two times.
 
 ## Limits
 
-- Stash names each file `undated__<name>.md`, and a plugin cannot choose another name.
-  The plugin rewrites the links of the observation tree to these names. Two files of
-  one folder whose names give the same slug get different names from Stash, and a link
-  to either one does not open.
-- Stash lists the files only when the mount starts. A page or a topic that is new at the
-  bank shows after `stash delete NAME --remove-data --yes` and `stash create`, or
-  through a search.
+- Stash names each file `undated__<name>.md`. A plugin cannot choose another name. The
+  plugin changes the links in `memories/` to these names. If two files in one folder
+  have names that give the same file name, Stash adds an id to both, and links to them
+  do not open.
+- Stash reads the list of files only when the mount starts. A page or a topic that the
+  bank gets later shows after `stash delete NAME --remove-data --yes` and
+  `stash create`, or when a search finds it.
+
+## Troubleshooting
+
+- **The mount shows no files.** Run `stash status <mount>`. The page
+  `<mount_point>/_sources/<source>.md` says why the source failed. The Stash daemon log
+  is at `~/.stash/daemon.log`.
+- **`access_denied`.** The daemon has no API key, or a wrong one. Stop the daemon, export
+  `HINDSIGHT_API_KEY`, and run `stash create` again.
+- **The plugin is not found.** The daemon's `PATH` has no `stash-source-hindsight`. Run
+  `pipx ensurepath`, or give the full path in the source:
+  `command = ["/home/me/.local/bin/stash-source-hindsight"]`.
 
 ## Develop
 
 ```sh
 python3 -m venv .venv
-.venv/bin/pip install -e <stash checkout>/integrations/plugin-sdk/python -e .
+.venv/bin/pip install -e .
 .venv/bin/python -m unittest discover -s tests
 ```
+
+`src/stash_source_hindsight/_sdk.py` is a copy of the Stash plugin SDK. Copy it again
+from the Stash repository to upgrade it.
+
+## License
+
+MIT. `_sdk.py` is from Stash, under the Apache License 2.0 (`LICENSE-APACHE`).

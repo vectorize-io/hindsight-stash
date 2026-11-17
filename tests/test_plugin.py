@@ -3,7 +3,7 @@ import unittest
 from unittest import mock
 
 import stash_source_hindsight as hs
-from stash_plugin import Failure
+from stash_source_hindsight._sdk import Failure
 
 BASE = "https://h.example/v1/default/banks/coding-agent%3A%3Arepo"
 

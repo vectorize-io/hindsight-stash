@@ -9,7 +9,7 @@ description = "A Hindsight memory bank as a Stash source: its knowledge pages an
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"
-dependencies = ["stash-plugin"]
+dependencies = []
 
 [project.scripts]
 stash-source-hindsight = "stash_source_hindsight:main"

@@ -20,7 +20,7 @@ import urllib.request
 import uuid
 from typing import Any, Dict, List, Optional, Tuple
 
-from stash_plugin import Failure, Plugin, Record
+from ._sdk import Failure, Plugin, Record
 
 CLOUD = "https://api.hindsight.vectorize.io"
 PAGES = "pages"
