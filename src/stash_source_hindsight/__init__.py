@@ -8,6 +8,7 @@ The calls and the shape of a session write-back copy the Hindsight
 coding-agents plugin (``hindsight-integrations/coding-agents/src/core/``).
 """
 
+import itertools
 import json
 import posixpath
 import re
@@ -54,8 +55,9 @@ plugin = Plugin(
     description=(
         "`pages/` holds the knowledge pages of the Hindsight bank: each page answers one "
         "question about the project, and Hindsight keeps it current. `memories/` holds every "
-        "observation of the bank, grouped by topic, with an index for each folder: grep it. "
-        "Search finds whole pages, by meaning and by keyword."
+        "observation of the bank, grouped by topic, with an index for each folder. "
+        "Search finds pages by meaning and by keyword, and memory files by their words, "
+        "also the ones that are new since the mount started."
     ),
 )
 
@@ -136,7 +138,7 @@ class Bank:
                 id=node["id"],
                 body=bodies[node["id"]],
                 dir=folder,
-                name=node["name"],
+                name=f"{slug(node['name'])}.md",
                 updated_at=node.get("timestamp"),
             )
             for node, folder in nodes
@@ -264,7 +266,7 @@ def tree_records(tree: Dict[str, Any], records: List[Record]):
                 id=f"{MEMORIES}/{path}",
                 body=relink(f.get("content") or "", parent),
                 dir=posixpath.join(MEMORIES, parent).rstrip("/"),
-                name=name[: -len(".md")],
+                name=name,
                 updated_at=max((t for t in times if t), default=None),
             )
         )
@@ -272,31 +274,23 @@ def tree_records(tree: Dict[str, Any], records: List[Record]):
         tree_records(inner, records)
 
 
-LINK = re.compile(r"\]\(((?:\./|\.\./|/)[^)\s]*?)([^/)\s]+)\.md\)")
+ROOT_LINK = re.compile(r"\]\((/[^)\s]+\.md)\)")
 
 
 def relink(text: str, folder: str) -> str:
-    """Each link of the tree, to the name that Stash gives the file it points
-    to, relative to ``folder``: Stash names a plugin record
-    ``undated__<slug>.md``, and the plugin cannot choose another name. A
-    server before vectorize-io/hindsight#6580 links from the root of the tree
-    (``/misc.md``), which in a mount is the root of the disk."""
+    """Each link of the tree from its root (``/misc.md``), relative to
+    ``folder``: a server before vectorize-io/hindsight#6580 links from the
+    root of the tree, which in a mount is the root of the disk."""
 
     def link(m: "re.Match[str]") -> str:
-        path = m.group(1)
-        if path.startswith("/"):
-            path = posixpath.relpath(path, "/" + folder) + "/"
-            path = "./" if path == "./" else path if path.startswith("../") else "./" + path
-        return f"]({path}undated__{slug(m.group(2))}.md)"
+        path = posixpath.relpath(m.group(1), "/" + folder)
+        return f"]({path if path.startswith('../') else './' + path})"
 
-    # shortcut: two files of one folder whose names slug the same get an id
-    # fragment from Stash, and a link to either opens neither; drop this when
-    # a plugin record can name its file.
-    return LINK.sub(link, text)
+    return ROOT_LINK.sub(link, text)
 
 
 def slug(text: str) -> str:
-    """Stash's slug of a file name (``slugify`` in stash-backend ``render.rs``)."""
+    """A file name for a page title, such as ``deploying-kestrel``."""
     composed = unicodedata.normalize("NFC", text)[:64].lower()
     return re.sub(r"[^a-z0-9]+", "-", composed).strip("-") or "untitled"
 
@@ -363,10 +357,20 @@ def get_file(bank: Bank, id: str) -> Optional[Record]:
 
 @plugin.search
 def search(bank: Bank, query: str, limit: Optional[int], scope=None, filters=None):
+    """The pages that Hindsight ranks, and the files of ``memories/`` that
+    hold the words of the query, in turns. The scores of the two do not
+    compare, so each keeps its own order."""
     refuse(filters)
+    limit = min(limit or 10, SEARCH_MAX)
+    pages, memories = page_hits(bank, query, limit, scope), memory_hits(bank, query, scope)
+    turns = [hit for pair in itertools.zip_longest(pages, memories) for hit in pair if hit]
+    return turns[:limit]
+
+
+def page_hits(bank: Bank, query: str, limit: int, scope: Any) -> List[Tuple[Record, Any]]:
     if not reaches_pages(scope):
-        return []  # Only pages have a search.
-    hits = bank.pages_call("search", {"q": query, "limit": str(min(limit or 10, SEARCH_MAX))})
+        return []
+    hits = bank.pages_call("search", {"q": query, "limit": str(limit)})
     if hits is None:
         return []
     results = hits.get("results") or []
@@ -380,6 +384,24 @@ def search(bank: Bank, query: str, limit: Optional[int], scope=None, filters=Non
         for hit in results
         if hit.get("id") in files and in_scope(files[hit["id"]].dir, scope)
     ]
+
+
+def memory_hits(bank: Bank, query: str, scope: Any) -> List[Tuple[Record, float]]:
+    """The files of ``memories/`` that hold a word of the query, by the share
+    of its words that they hold. A topic that is new since the mount started
+    shows in the mount this way."""
+    words = set(re.findall(r"\w{3,}", query.lower()))
+    hits = []
+    for record in bank.files().values() if words else ():
+        if record.dir.split("/")[0] != MEMORIES or not in_scope(record.dir, scope):
+            continue
+        text = record.body.lower()
+        share = sum(word in text for word in words) / len(words)
+        if share:
+            hits.append((record, round(share, 2)))
+    # ponytail: substring match over the copy; use Hindsight recall when it
+    # can answer with observation files.
+    return sorted(hits, key=lambda hit: hit[1], reverse=True)
 
 
 @plugin.ingest

@@ -11,15 +11,16 @@ The mount has two folders:
 | Folder | What is in it |
 |---|---|
 | `pages/` | The bank's knowledge pages, in their folders. Each page answers one question about the project, and Hindsight keeps it current. |
-| `memories/` | The bank's observations, grouped by topic, with an `undated__index.md` overview in each folder. The links between the files open. |
+| `memories/` | The bank's observations, grouped by topic, with an `index.md` overview in each folder. The links between the files open. |
 
-`stash search` searches the pages, by meaning and by keyword. To find something in
-`memories/`, grep it.
+`stash search` finds pages by meaning and by keyword, and files in `memories/` that
+hold the words of the query. A search also brings in a page or a topic that the bank
+learned after the mount started.
 
 ## Requirements
 
-- [Stash](https://github.com/strands-agents/stash#install), with a harness that it
-  supports: Claude Code, Codex, or Kiro.
+- [Stash](https://github.com/strands-agents/stash#install) 0.1.9 or later, with a harness
+  that it supports: Claude Code, Codex, or Kiro.
 - Python 3.9 or later, and [pipx](https://pipx.pypa.io).
 - A Hindsight server: a [Hindsight Cloud](https://ui.hindsight.vectorize.io/signup)
   account and an API key, or a self-hosted server.
@@ -27,7 +28,7 @@ The mount has two folders:
 ## Install
 
 ```sh
-pipx install git+https://github.com/vectorize-io/hindsight-stash@v0.1.0
+pipx install git+https://github.com/vectorize-io/hindsight-stash@v0.2.0
 command -v stash-source-hindsight
 ```
 
@@ -41,7 +42,7 @@ Install the new version over the old one, then restart the Stash daemon, so that
 starts the new plugin:
 
 ```sh
-pipx install --force git+https://github.com/vectorize-io/hindsight-stash@v0.2.0
+pipx install --force git+https://github.com/vectorize-io/hindsight-stash@v0.3.0
 stash daemon stop && stash daemon start
 ```
 
@@ -64,7 +65,7 @@ plugin = "hindsight"
 description = "What Hindsight knows about this project"
 settings = { bank = "my-project" }
 env = { HINDSIGHT_API_KEY = { from_env = "HINDSIGHT_API_KEY" } }
-write_trajectory = true
+write.trajectory = {}
 ```
 
 The files show under `<mount_point>/plugin/<source name>/`, here
@@ -80,7 +81,7 @@ The files show under `<mount_point>/plugin/<source name>/`, here
   environment of the command that starts the Stash daemon. You can also read it from a
   file, `{ file = "/path/to/key" }`, or a command, `{ command = ["op", "read", "..."] }`.
   For a server with no authentication, leave `env` out.
-- `write_trajectory = true` sends each session of the agent to the bank. Leave it out
+- `write.trajectory = {}` sends each session of the agent to the bank. Leave it out
   for a mount that only reads.
 - `harnesses` is `claude`, `codex`, or `kiro`.
 
@@ -147,7 +148,7 @@ plugin = "hindsight"
 description = "What Hindsight knows about the Kestrel project"
 settings = { bank = "stash-trial" }
 env = { HINDSIGHT_API_KEY = { from_env = "HINDSIGHT_API_KEY" } }
-write_trajectory = true
+write.trajectory = {}
 ```
 
 In the same terminal, so that the daemon gets `HINDSIGHT_API_KEY`:
@@ -156,7 +157,7 @@ In the same terminal, so that the daemon gets `HINDSIGHT_API_KEY`:
 mkdir -p ~/kestrel-trial && cd ~/kestrel-trial   # with stash.toml in it
 git init -q
 stash daemon stop 2>/dev/null   # a daemon that runs already has no API key
-stash create kestrel --config stash.toml --auto-attach
+stash create kestrel --config stash.toml --attach
 stash ls                        # wait until kestrel is ready
 find /tmp/hindsight-mount/plugin/kestrel -type f
 ```
@@ -164,16 +165,18 @@ find /tmp/hindsight-mount/plugin/kestrel -type f
 You see the page and the observations:
 
 ```text
-/tmp/hindsight-mount/plugin/kestrel/pages/undated__deploying-kestrel.md
-/tmp/hindsight-mount/plugin/kestrel/memories/undated__index.md
-/tmp/hindsight-mount/plugin/kestrel/memories/undated__<topic>.md
+/tmp/hindsight-mount/plugin/kestrel/pages/deploying-kestrel.md
+/tmp/hindsight-mount/plugin/kestrel/memories/index.md
+/tmp/hindsight-mount/plugin/kestrel/memories/<topic>.md
 ```
 
-Search the pages:
+Search the bank:
 
 ```sh
 stash search kestrel "roll back a failed deploy" --path /plugin/kestrel
 ```
+
+The page comes first, then the memory files that hold the words.
 
 ### 3. Ask the agent
 
@@ -221,19 +224,18 @@ curl -s -X DELETE "$HS" -H "Authorization: Bearer $HINDSIGHT_API_KEY"
 
 ## Limits
 
-- Stash names each file `undated__<name>.md`. A plugin cannot choose another name. The
-  plugin changes the links in `memories/` to these names. If two files in one folder
-  have names that give the same file name, Stash adds an id to both, and links to them
-  do not open.
 - Stash reads the list of files only when the mount starts. A page or a topic that the
-  bank gets later shows after `stash delete NAME --remove-data --yes` and
-  `stash create`, or when a search finds it.
+  bank gets later shows when a search finds it, or after `stash delete NAME --remove-data --yes`
+  and `stash create`.
+- A search of `memories/` matches words, not meaning.
+- Two pages in one folder whose titles give the same file name both show, and Stash adds
+  an id to the second name.
 
 ## Troubleshooting
 
 - **The mount shows no files.** Run `stash status <mount>`. The page
-  `<mount_point>/_sources/<source>.md` says why the source failed. The Stash daemon log
-  is at `~/.stash/daemon.log`.
+  `<mount_point>/_sources/<source>.md` says why the source failed. The Stash daemon logs are in
+  `~/.stash/logs/daemon/`, one file a day.
 - **`access_denied`.** The daemon has no API key, or a wrong one. Stop the daemon, export
   `HINDSIGHT_API_KEY`, and run `stash create` again.
 - **The plugin is not found.** The daemon's `PATH` has no `stash-source-hindsight`. Run

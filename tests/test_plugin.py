@@ -72,23 +72,24 @@ class Files(unittest.TestCase):
         found = records(state)
         self.assertEqual(
             {(r.dir, r.name) for r in found.values()},
-            {("pages", "Overview"), ("pages/ops-infra", "Deploying the API"),
-             ("memories", "index"), ("memories/gemma", "index"), ("memories/gemma", "vllm")})
+            {("pages", "overview.md"), ("pages/ops-infra", "deploying-the-api.md"),
+             ("memories", "index.md"), ("memories/gemma", "index.md"),
+             ("memories/gemma", "vllm.md")})
         self.assertEqual(found["kp-top"].body, "# Overview\n\nbody")
         self.assertEqual(found["memories/gemma/vllm.md"].updated_at, "2026-11-11T09:00:00Z")
 
-    def test_each_link_of_the_tree_names_the_file_that_stash_makes(self):
+    def test_each_relative_link_of_the_tree_stays_as_the_server_wrote_it(self):
         state, _ = bank(downloads())
         found = records(state)
         self.assertEqual(found["memories/index.md"].body,
-                         "* [Gemma](./gemma/undated__index.md)\n* [misc](./undated__misc.md)")
-        self.assertIn("[postgres](../undated__postgres.md)", found["memories/gemma/vllm.md"].body)
+                         "* [Gemma](./gemma/index.md)\n* [misc](./misc.md)")
+        self.assertIn("[postgres](../postgres.md)", found["memories/gemma/vllm.md"].body)
 
     def test_a_link_from_the_root_of_the_tree_becomes_relative(self):
         self.assertEqual(hs.relink("[a](/all.md) [v](/gemma/vllm.md)", ""),
-                         "[a](./undated__all.md) [v](./gemma/undated__vllm.md)")
+                         "[a](./all.md) [v](./gemma/vllm.md)")
         self.assertEqual(hs.relink("[a](/all.md) [v](/gemma/vllm.md)", "gemma"),
-                         "[a](../undated__all.md) [v](./undated__vllm.md)")
+                         "[a](../all.md) [v](./vllm.md)")
 
     def test_a_list_of_a_folder_gives_only_its_files_page_by_page(self):
         state, _ = bank(downloads())
@@ -140,10 +141,19 @@ class Search(unittest.TestCase):
         found = hs.search(state, "x", 5, {"subtree": "pages/ops-infra"})
         self.assertEqual([r.id for r, _ in found], ["kp-deploy"])
 
-    def test_a_search_of_memories_calls_nothing(self):
+    def test_a_search_of_memories_finds_the_files_with_the_most_words_of_the_query(self):
         state, server = bank(self.hits("kp-top"))
-        self.assertEqual(hs.search(state, "x", 5, {"subtree": "memories"}), [])
-        self.assertEqual(server.calls, [])
+        found = hs.search(state, "Gemma on vLLM", 5, {"subtree": "memories"})
+        self.assertEqual([(r.id, score) for r, score in found],
+                         [("memories/gemma/vllm.md", 1.0), ("memories/index.md", 0.5),
+                          ("memories/gemma/index.md", 0.5)])
+        self.assertFalse(any("search" in url for url, _ in server.calls))
+
+    def test_a_search_of_all_gives_pages_and_memories_in_turns(self):
+        state, _ = bank(self.hits("kp-deploy", "kp-top"))
+        found = hs.search(state, "vllm", 3)
+        self.assertEqual([r.id for r, _ in found],
+                         ["kp-deploy", "memories/gemma/index.md", "kp-top"])
 
     def test_a_hit_that_the_copy_does_not_have_downloads_again(self):
         state, server = bank(self.hits("kp-new"))

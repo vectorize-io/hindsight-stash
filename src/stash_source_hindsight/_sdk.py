@@ -1,4 +1,4 @@
-# Copied from the stash-plugin SDK, strands-agents/stash@bc1e7db,
+# Copied from the stash-plugin SDK, strands-agents/stash@bb2ff90,
 # integrations/plugin-sdk/python/src/stash_plugin/__init__.py.
 # Licensed under the Apache License, Version 2.0: see LICENSE-APACHE.
 # Copy it again to upgrade; do not edit it here.
@@ -32,7 +32,7 @@ import sys
 import threading
 import traceback
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import IO, Any, Callable, Dict, Iterable, Optional, Tuple, Union
 
@@ -51,13 +51,14 @@ Time = Union[datetime, str, None]
 
 @dataclass
 class Record:
-    """One record of the store. Stash shows it as the file
-    ``<dir>/<date of created_at>__<name>.md``, with the body, then the metadata.
+    """One record of the store. Stash shows it as the file ``<dir>/<name>``.
 
-    ``id`` must be the same for the same record in each call. ``name`` names
-    the file; with none, the body does. ``preview`` is the line that a search
-    shows; with none, the body. A time is a ``datetime`` (a naive one is UTC)
-    or RFC 3339 text.
+    ``id`` must be the same for the same record in each call. ``name`` is the
+    whole file name, such as ``deploy.md`` or ``menu.csv``; with none, the file
+    is ``<date of created_at>__<words of the body>.md``. A ``.md`` file is the
+    body, then the time of the fetch; any other file is the body alone.
+    ``preview`` is the line that a search shows; with none, the body. A time is
+    a ``datetime`` (a naive one is UTC) or RFC 3339 text.
     """
 
     id: str
@@ -65,7 +66,6 @@ class Record:
     dir: str = ""
     name: Optional[str] = None
     preview: Optional[str] = None
-    metadata: Dict[str, Any] = field(default_factory=dict)
     created_at: Time = None
     updated_at: Time = None
 
@@ -79,8 +79,6 @@ class Record:
             record["name"] = self.name
         if self.preview is not None:
             record["preview"] = self.preview
-        if self.metadata:
-            record["metadata"] = self.metadata
         for key in ("created_at", "updated_at"):
             at = _time(getattr(self, key))
             if at is not None:
