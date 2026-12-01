@@ -28,7 +28,7 @@ learned after the mount started.
 ## Install
 
 ```sh
-pipx install stash-source-hindsight
+pipx install hindsight-stash
 command -v stash-source-hindsight
 ```
 
@@ -41,14 +41,14 @@ a new terminal.
 Upgrade the plugin, then restart the Stash daemon, so that it starts the new version:
 
 ```sh
-pipx upgrade stash-source-hindsight
+pipx upgrade hindsight-stash
 stash daemon stop && stash daemon start
 ```
 
-[PyPI](https://pypi.org/project/stash-source-hindsight/#history) lists each version.
+[PyPI](https://pypi.org/project/hindsight-stash/#history) lists each version.
 The daemon keeps the files of each mount across the restart.
 
-To remove the plugin: `pipx uninstall stash-source-hindsight`.
+To remove the plugin: `pipx uninstall hindsight-stash`.
 
 ## Configure
 
