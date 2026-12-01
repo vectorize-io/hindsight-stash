@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "stash-source-hindsight"
-version = "0.2.0"
+version = "0.1.0"
 description = "A Hindsight memory bank as a Stash source: its knowledge pages and its observations."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 dependencies = []
-authors = [{ name = "Vectorize" }]
+authors = [{ name = "Hindsight" }]
 keywords = ["hindsight", "stash", "memory", "agents", "claude-code", "codex"]
 classifiers = [
     "Programming Language :: Python :: 3",

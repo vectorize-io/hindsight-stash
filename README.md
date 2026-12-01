@@ -28,7 +28,7 @@ learned after the mount started.
 ## Install
 
 ```sh
-pipx install git+https://github.com/vectorize-io/hindsight-stash@v0.2.0
+pipx install stash-source-hindsight
 command -v stash-source-hindsight
 ```
 
@@ -38,16 +38,15 @@ a new terminal.
 
 ## Upgrade
 
-Install the new version over the old one, then restart the Stash daemon, so that it
-starts the new plugin:
+Upgrade the plugin, then restart the Stash daemon, so that it starts the new version:
 
 ```sh
-pipx install --force git+https://github.com/vectorize-io/hindsight-stash@v0.3.0
+pipx upgrade stash-source-hindsight
 stash daemon stop && stash daemon start
 ```
 
-The [releases](https://github.com/vectorize-io/hindsight-stash/releases) list each
-version. The daemon keeps the files of each mount across the restart.
+[PyPI](https://pypi.org/project/stash-source-hindsight/#history) lists each version.
+The daemon keeps the files of each mount across the restart.
 
 To remove the plugin: `pipx uninstall stash-source-hindsight`.
 
@@ -245,6 +244,7 @@ curl -s -X DELETE "$HS" -H "Authorization: Bearer $HINDSIGHT_API_KEY"
 ## Develop
 
 ```sh
+git clone https://github.com/vectorize-io/hindsight-stash && cd hindsight-stash
 python3 -m venv .venv
 .venv/bin/pip install -e .
 .venv/bin/python -m unittest discover -s tests

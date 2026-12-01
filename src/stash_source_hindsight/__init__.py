@@ -279,8 +279,8 @@ ROOT_LINK = re.compile(r"\]\((/[^)\s]+\.md)\)")
 
 def relink(text: str, folder: str) -> str:
     """Each link of the tree from its root (``/misc.md``), relative to
-    ``folder``: a server before vectorize-io/hindsight#6580 links from the
-    root of the tree, which in a mount is the root of the disk."""
+    ``folder``: an older Hindsight server links from the root of the tree,
+    which in a mount is the root of the disk."""
 
     def link(m: "re.Match[str]") -> str:
         path = posixpath.relpath(m.group(1), "/" + folder)
