@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -10,6 +10,18 @@ readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"
 dependencies = []
+authors = [{ name = "Vectorize" }]
+keywords = ["hindsight", "stash", "memory", "agents", "claude-code", "codex"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: POSIX",
+    "Topic :: Software Development",
+]
+
+[project.urls]
+Homepage = "https://github.com/vectorize-io/hindsight-stash"
+Issues = "https://github.com/vectorize-io/hindsight-stash/issues"
+Hindsight = "https://hindsight.vectorize.io"
 
 [project.scripts]
 stash-source-hindsight = "stash_source_hindsight:main"
