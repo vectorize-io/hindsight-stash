@@ -1,4 +1,4 @@
-# Copied from the stash-plugin SDK, strands-agents/stash@bb2ff90,
+# Copied from the stash-plugin SDK, strands-agents/stash@v0.1.0,
 # integrations/plugin-sdk/python/src/stash_plugin/__init__.py.
 # Licensed under the Apache License, Version 2.0: see LICENSE-APACHE.
 # Copy it again to upgrade; do not edit it here.
