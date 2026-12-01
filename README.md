@@ -21,7 +21,7 @@ learned after the mount started.
 
 - [Stash](https://github.com/strands-agents/stash#install) 0.1.9 or later, with a harness
   that it supports: Claude Code, Codex, or Kiro.
-- Python 3.9 or later, and [pipx](https://pipx.pypa.io).
+- Python 3.10 or later, and [pipx](https://pipx.pypa.io).
 - A Hindsight server: a [Hindsight Cloud](https://ui.hindsight.vectorize.io/signup)
   account and an API key, or a self-hosted server.
 

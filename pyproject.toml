@@ -7,7 +7,7 @@ name = "stash-source-hindsight"
 version = "0.2.0"
 description = "A Hindsight memory bank as a Stash source: its knowledge pages and its observations."
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = "MIT"
 dependencies = []
 authors = [{ name = "Vectorize" }]
