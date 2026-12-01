@@ -1,4 +1,4 @@
-"""A Hindsight memory bank as a Stash source, in two folders:
+"""A Hindsight memory bank as a Strands Stash source, in two folders:
 
 - ``pages/``: one file for each knowledge page, in the folders of the page tree.
 - ``memories/``: the observation tree of the bank, its observations grouped by

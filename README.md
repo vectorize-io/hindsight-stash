@@ -1,8 +1,8 @@
-# Hindsight for Stash
+# Hindsight for Strands Stash
 
 Give your coding agent what [Hindsight](https://hindsight.vectorize.io) knows about your
 project, as plain files. This plugin mounts one Hindsight memory bank in
-[Stash](https://github.com/strands-agents/stash). The agent reads it with `ls`, `cat`
+[Strands Stash](https://github.com/strands-agents/stash). The agent reads it with `ls`, `cat`
 and `grep`, and each of its sessions goes back to the bank, so the next session knows
 more.
 
@@ -19,7 +19,7 @@ learned after the mount started.
 
 ## Requirements
 
-- [Stash](https://github.com/strands-agents/stash#install) 0.1.9 or later, with a harness
+- [Strands Stash](https://github.com/strands-agents/stash#install) 0.1.9 or later, with a harness
   that it supports: Claude Code, Codex, or Kiro.
 - Python 3.10 or later, and [pipx](https://pipx.pypa.io).
 - A Hindsight server: a [Hindsight Cloud](https://ui.hindsight.vectorize.io/signup)
